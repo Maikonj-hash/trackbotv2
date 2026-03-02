@@ -1,13 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
-import makeWASocket, { DisconnectReason } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import { Boom } from '@hapi/boom';
 import {
     IMessageProvider,
     IncomingMessage,
 } from '../interfaces/message-provider.interface';
 import { PrismaService } from '../../prisma/prisma.service';
-import { usePrismaAuthState } from '../auth/prisma-auth';
 import pino from 'pino';
+import * as path from 'path';
+import * as qrcodeTerminal from 'qrcode-terminal';
 
 @Injectable()
 export class BaileysProvider implements IMessageProvider {
@@ -34,15 +35,18 @@ export class BaileysProvider implements IMessageProvider {
     }
 
     async connect(instanceId: string): Promise<void> {
-        const { state, saveCreds } = await usePrismaAuthState(
-            this.prisma,
-            instanceId,
-        );
+        // Salvamento na pasta temporária do projeto (isolando bug do Prisma auth)
+        const sessionPath = path.join(process.cwd(), '.sessions', instanceId);
+        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        const { version, isLatest } = await fetchLatestBaileysVersion();
+
+        this.logger.log(`using WA v${version.join('.')}, isLatest: ${isLatest}`);
 
         const sock = makeWASocket({
+            version,
             auth: state as any,
-            printQRInTerminal: true,
             logger: pino({ level: 'silent' }) as any,
+            syncFullHistory: false
         });
 
         sock.ev.on('creds.update', saveCreds);
@@ -51,6 +55,7 @@ export class BaileysProvider implements IMessageProvider {
             const { connection, lastDisconnect, qr } = update;
 
             if (qr) {
+                qrcodeTerminal.generate(qr, { small: true });
                 this.statusCallback?.(instanceId, 'QR_READY', qr);
                 this.updateInstanceDbStatus(instanceId, 'QR_READY');
             }
@@ -122,15 +127,13 @@ export class BaileysProvider implements IMessageProvider {
         const sock = this.sockets.get(instanceId);
         if (!sock) throw new Error(`Socket not found for instance ${instanceId}`);
 
-        // baileys exige o sufixo @s.whatsapp.net para usuários comuns
         const jid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
 
-        // Engine de Envio de Midias Ricas
         if (media) {
             if (media.type === 'audio') {
                 return sock.sendMessage(jid, {
                     audio: { url: media.url },
-                    mimetype: 'audio/mp4', // Padrão WhatsApp pra PTT e Audios
+                    mimetype: 'audio/mp4',
                     ptt: media.ptt
                 });
             }
