@@ -9,7 +9,7 @@ export interface OutgoingMessageJob {
   content: string;
   delayMs?: number; // Para simular tempo de digitação humana
   mediaUrl?: string;
-  mediaType?: 'image' | 'video' | 'audio' | 'document';
+  mediaType?: string; // audio, video, image, document
   ptt?: boolean;
 }
 
@@ -44,9 +44,10 @@ export class OutgoingMessageWorker extends WorkerHost {
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
 
-    const media = mediaUrl
-      ? { url: mediaUrl, type: mediaType, ptt }
-      : undefined;
+    const media =
+      mediaUrl && mediaType
+        ? { url: mediaUrl, type: mediaType, ptt }
+        : undefined;
 
     await this.sessionManager.sendMessage(instanceId, to, content, media);
     return { success: true };

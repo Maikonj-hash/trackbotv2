@@ -12,7 +12,9 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import pino from 'pino';
 import * as path from 'path';
+import * as fs from 'fs';
 import * as qrcodeTerminal from 'qrcode-terminal';
+import { JidHelper } from '../helpers/jid.helper';
 
 @Injectable()
 export class BaileysProvider implements IMessageProvider {
@@ -39,7 +41,15 @@ export class BaileysProvider implements IMessageProvider {
   }
 
   async connect(instanceId: string): Promise<void> {
-    // Salvamento na pasta temporária do projeto (isolando bug do Prisma auth)
+    // [BLINDAGEM] Previnindo Race Condition: Não permite rodar a conexão duas vezes no mesmo ID se já existir no Map
+    if (this.sockets.has(instanceId)) {
+      this.logger.warn(
+        `Instância ${instanceId} já está rodando ou iniciando. Conexão paralela abortada.`,
+      );
+      return;
+    }
+
+    // Salvamento na pasta temporária do projeto
     const sessionPath = path.join(process.cwd(), '.sessions', instanceId);
     const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
     const { version, isLatest } = await fetchLatestBaileysVersion();
@@ -116,9 +126,23 @@ export class BaileysProvider implements IMessageProvider {
   async disconnect(instanceId: string): Promise<void> {
     const sock = this.sockets.get(instanceId);
     if (sock) {
-      sock.logout();
+      this.logger.log(
+        `Encerando sessão e apagando chaves da instância ${instanceId}...`,
+      );
+      await sock.logout().catch(() => {
+        this.logger.warn(`Falha suave no logout da Meta para ${instanceId}`);
+      });
       this.sockets.delete(instanceId);
-      this.updateInstanceDbStatus(instanceId, 'DISCONNECTED');
+      await this.updateInstanceDbStatus(instanceId, 'DISCONNECTED');
+    }
+
+    // [BLINDAGEM] Failsafe: Garantindo que as chaves/cache sejam destruídas do disco caso o Baileys deixe lixo.
+    const sessionPath = path.join(process.cwd(), '.sessions', instanceId);
+    if (fs.existsSync(sessionPath)) {
+      fs.rmSync(sessionPath, { recursive: true, force: true });
+      this.logger.log(
+        `Cache local da instância ${instanceId} destruído forçadamente.`,
+      );
     }
   }
 
@@ -131,7 +155,7 @@ export class BaileysProvider implements IMessageProvider {
     const sock = this.sockets.get(instanceId);
     if (!sock) throw new Error(`Socket not found for instance ${instanceId}`);
 
-    const jid = to.includes('@') ? to : `${to}@s.whatsapp.net`;
+    const jid = JidHelper.formatJid(to);
 
     if (media) {
       if (media.type === 'audio') {
@@ -163,7 +187,15 @@ export class BaileysProvider implements IMessageProvider {
       }
     }
 
-    return sock.sendMessage(jid, { text: content });
+    try {
+      return await sock.sendMessage(jid, { text: content });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send message to ${jid} on instance ${instanceId}`,
+        error,
+      );
+      throw error; // Repassa erro para o BullMQ fazer o retry exponencial
+    }
   }
 
   private async updateInstanceDbStatus(instanceId: string, status: string) {
@@ -172,7 +204,7 @@ export class BaileysProvider implements IMessageProvider {
         where: { id: instanceId },
         data: { status },
       });
-    } catch (e) {
+    } catch {
       this.logger.error(`Failed to update DB status for ${instanceId}`);
     }
   }

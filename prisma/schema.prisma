@@ -27,6 +27,17 @@ model WhatsappInstance {
   phone       String?  @unique
   status      String   @default("DISCONNECTED") // CONNECTED, DISCONNECTED, QR_READY
   flowId      String?  
+  flow        Flow?    @relation(fields: [flowId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Flow {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  jsonContent Json     // Armazenará a array de Nodes/Edges do Studio Visual Frontend
+  instances   WhatsappInstance[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }

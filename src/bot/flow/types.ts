@@ -53,8 +53,9 @@ export interface ConditionStep extends BaseStep {
 // 5. Bloco de Webhook (Bate na API do RD Station, Asaas, etc)
 export interface HttpRequestStep extends BaseStep {
   type: 'HTTP_REQUEST';
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
   url: string; // "https://api.meusistema.com/v1/lead"
+  headers?: Record<string, string>; // Headers customizáveis (ex: Authorization)
   bodyPayload?: Record<string, any>;
   saveResponseToVariable?: string; // Ex: "responseBody"
 }

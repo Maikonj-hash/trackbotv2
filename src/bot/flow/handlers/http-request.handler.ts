@@ -30,15 +30,18 @@ export class HttpRequestHandler implements IStepHandler {
       // Se for POST e tivermos injetado a variável secreta "Toda_Conversa",
       // no banco extrairiamos e enviariamos o array history
 
-      // Disparo literal usando fetch nativo do Node.js 18+
+      // Combina Headers nativos com os Headers injetados pelo usuário no Frontend
+      const requestHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(step.headers || {}),
+      };
+
+      // Disparo usando fetch nativo
       const response = await fetch(step.url, {
         method: step.method,
-        headers: {
-          'Content-Type': 'application/json',
-          // Autenticações (Bearer) iriam aqui baseadas no Payload
-        },
+        headers: requestHeaders,
         body:
-          step.method === 'POST' && parsedBody
+          ['POST', 'PUT', 'PATCH'].includes(step.method) && parsedBody
             ? JSON.stringify(parsedBody)
             : undefined,
       });
