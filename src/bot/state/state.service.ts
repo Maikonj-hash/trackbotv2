@@ -16,8 +16,17 @@ export class StateService implements OnModuleInit, OnModuleDestroy {
     this.redis.disconnect();
   }
 
-  async setStep(instanceId: string, userPhone: string, step: string): Promise<void> {
-    await this.redis.set(`session:${instanceId}:${userPhone}:step`, step, 'EX', 86400);
+  async setStep(
+    instanceId: string,
+    userPhone: string,
+    step: string,
+  ): Promise<void> {
+    await this.redis.set(
+      `session:${instanceId}:${userPhone}:step`,
+      step,
+      'EX',
+      86400,
+    );
   }
 
   async getStep(instanceId: string, userPhone: string): Promise<string | null> {

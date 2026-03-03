@@ -50,7 +50,12 @@ export class SessionManagerService implements OnModuleInit {
     await this.messageProvider.disconnect(instanceId);
   }
 
-  async sendMessage(instanceId: string, to: string, content: string, media?: any) {
+  async sendMessage(
+    instanceId: string,
+    to: string,
+    content: string,
+    media?: any,
+  ) {
     return this.messageProvider.sendMessage(instanceId, to, content, media);
   }
 

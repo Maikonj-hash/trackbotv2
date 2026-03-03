@@ -13,23 +13,33 @@ import { AnyFlowStep } from '../types';
 
 @Injectable()
 export class HandlerFactory {
-    private handlers: IStepHandler[];
+  private handlers: IStepHandler[];
 
-    constructor(
-        text: TextHandler,
-        input: InputHandler,
-        options: OptionsHandler,
-        condition: ConditionHandler,
-        delay: DelayHandler,
-        handover: HandoverHandler,
-        media: MediaHandler,
-        setVariable: SetVariableHandler,
-        httpRequest: HttpRequestHandler
-    ) {
-        this.handlers = [text, input, options, condition, delay, handover, media, setVariable, httpRequest];
-    }
+  constructor(
+    text: TextHandler,
+    input: InputHandler,
+    options: OptionsHandler,
+    condition: ConditionHandler,
+    delay: DelayHandler,
+    handover: HandoverHandler,
+    media: MediaHandler,
+    setVariable: SetVariableHandler,
+    httpRequest: HttpRequestHandler,
+  ) {
+    this.handlers = [
+      text,
+      input,
+      options,
+      condition,
+      delay,
+      handover,
+      media,
+      setVariable,
+      httpRequest,
+    ];
+  }
 
-    getHandler(stepType: AnyFlowStep['type']): IStepHandler | null {
-        return this.handlers.find(h => h.canHandle(stepType)) || null;
-    }
+  getHandler(stepType: AnyFlowStep['type']): IStepHandler | null {
+    return this.handlers.find((h) => h.canHandle(stepType)) || null;
+  }
 }

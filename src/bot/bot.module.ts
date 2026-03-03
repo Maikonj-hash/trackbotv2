@@ -14,9 +14,7 @@ import { HttpRequestHandler } from './flow/handlers/http-request.handler';
 import { HandlerFactory } from './flow/handlers/handler.factory';
 
 @Module({
-  imports: [
-    BullModule.registerQueue({ name: 'outgoing_messages' })
-  ],
+  imports: [BullModule.registerQueue({ name: 'outgoing_messages' })],
   providers: [
     StateService,
     FlowService,
@@ -29,8 +27,8 @@ import { HandlerFactory } from './flow/handlers/handler.factory';
     MediaHandler,
     SetVariableHandler,
     HttpRequestHandler,
-    HandlerFactory
+    HandlerFactory,
   ],
-  exports: [FlowService]
+  exports: [FlowService],
 })
-export class BotModule { }
+export class BotModule {}

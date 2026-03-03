@@ -20,7 +20,7 @@ export class FlowService {
     private readonly prisma: PrismaService,
     private readonly handlerFactory: HandlerFactory,
     @InjectQueue('outgoing_messages') private readonly outgoingQueue: Queue,
-  ) { }
+  ) {}
 
   private getFlow(flowId: string): FlowDefinition {
     if (this.flows.has(flowId)) return this.flows.get(flowId)!;
@@ -50,14 +50,19 @@ export class FlowService {
       }
 
       await this.prisma.messageHistory.create({
-        data: { userId: user.id, content: msg.content, fromMe: false }
+        data: { userId: user.id, content: msg.content, fromMe: false },
       });
 
-      const instance = await this.prisma.whatsappInstance.findUnique({ where: { id: msg.instanceId } });
+      const instance = await this.prisma.whatsappInstance.findUnique({
+        where: { id: msg.instanceId },
+      });
       const flowId = instance?.flowId ?? 'default';
       const flowDef = this.getFlow(flowId);
 
-      const currentStepId = await this.stateService.getStep(msg.instanceId, phone);
+      const currentStepId = await this.stateService.getStep(
+        msg.instanceId,
+        phone,
+      );
 
       const ctx: StepHandlerContext = {
         msg,
@@ -85,7 +90,9 @@ export class FlowService {
       const handler = this.handlerFactory.getHandler(currentStep.type);
 
       if (!handler) {
-        this.logger.error(`No handler defined for step type ${currentStep.type}`);
+        this.logger.error(
+          `No handler defined for step type ${currentStep.type}`,
+        );
         return;
       }
 
@@ -95,7 +102,10 @@ export class FlowService {
         await this.executeStepChain(nextStepId, ctx);
       }
     } catch (error) {
-      this.logger.error(`Critical Error during processMessage for ${phone}:`, error);
+      this.logger.error(
+        `Critical Error during processMessage for ${phone}:`,
+        error,
+      );
       // Aqui poderíamos engatilhar alguma auto-recuperação ou alertar sistemas observáveis do erro,
       // mas evitamos que a Worker trave inteiramente o fluxo de processamento do app Node.
     }
@@ -117,7 +127,11 @@ export class FlowService {
         }
 
         ctx.step = step;
-        await ctx.stateService.setStep(ctx.msg.instanceId, ctx.user.phone, currentStepId);
+        await ctx.stateService.setStep(
+          ctx.msg.instanceId,
+          ctx.user.phone,
+          currentStepId,
+        );
 
         const handler = this.handlerFactory.getHandler(step.type);
         if (!handler) break;
@@ -126,7 +140,10 @@ export class FlowService {
         currentStepId = encadeamentoAutomaticoId;
       }
     } catch (error) {
-      this.logger.error(`Erro crítico executando a cadeia de passos ${currentStepId}:`, error);
+      this.logger.error(
+        `Erro crítico executando a cadeia de passos ${currentStepId}:`,
+        error,
+      );
     }
   }
 }

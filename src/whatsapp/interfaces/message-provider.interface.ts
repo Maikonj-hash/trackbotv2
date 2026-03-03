@@ -14,7 +14,7 @@ export interface IMessageProvider {
     instanceId: string,
     to: string,
     content: string,
-    media?: { url: string, type: string, ptt?: boolean }
+    media?: { url: string; type: string; ptt?: boolean },
   ): Promise<any>;
   onMessage(callback: (msg: IncomingMessage) => void): void;
   onConnectionStatus(
